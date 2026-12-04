@@ -26,8 +26,10 @@ install(PROGRAMS
   scripts/leap_ethernet_reboot.py
   scripts/leap_trajectory_action_server.py
   scripts/leap_gripper_action_server.py
-  scripts/uhas_fetch_leap_controller.py
+  scripts/fetch_leap_controller.py
   scripts/uhas_dummy_publisher.py
+  scripts/uhas_sequence_player.py
+  scripts/joint_live_receiver.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

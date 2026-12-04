@@ -1,4 +1,7 @@
 ## IRVL Leap Hand ROS Packages
+
+For recorded UHAS input, see [hand-only sequence export and playback](leap_ethernet/SEQUENCE_PLAYBACK.md).
+For live laptop camera input through SSH, see [live hand teleoperation](leap_ethernet/LIVE_HAND_TELEOP.md).
 This repository contains the ROS Noetic packages used to control our Leap Hand. They are a modified version of the original authors' ros_module. You can find the original repo at this [link](https://github.com/leap-hand/LEAP_Hand_API). If you find it useful please remember to cite their paper to support the authors' amazing work. 
 
 ```
@@ -123,10 +126,11 @@ conda activate uhas
 source ~/Projects/uhas/devel/setup.bash
 ```
 
-Start the driver and controller:
+Start the driver and controller in the three-vector sphere-reference mode used
+by the dummy publisher:
 
 ```bash
-roslaunch leap_ethernet uhas_fetch_leap.launch
+roslaunch leap_ethernet uhas_fetch_leap.launch vector_phis_deg:='[0,45,90]' reference:=sphere
 ```
 
 Then, in a second terminal, start the test publisher:
@@ -145,7 +149,7 @@ individual durations, for example `_durations/index_curl:=4.0`; `0` skips a step
 
 Instead of the dummy, publish `std_msgs/Float64MultiArray` messages to
 `/uhas/hand_joints` at a steady rate, such as 30 Hz. Each message must contain
-exactly **26 finite numbers** in this order:
+exactly **26 finite numbers** in this order for the three-vector launch above:
 
 | Indices | Values | Meaning |
 | --- | --- | --- |
@@ -169,6 +173,7 @@ from uhas import UHAS
 rospy.init_node("my_uhas_publisher")
 publisher = rospy.Publisher("/uhas/hand_joints", Float64MultiArray, queue_size=1)
 hand = UHAS("leap", "right")
+hand.set_vectors(np.deg2rad([0.0, 45.0, 90.0]))
 hand.set_joint_order(["joint_%d" % i for i in range(16)])
 encompassing, laterals = hand.get_uhas(hand.q_open())
 action = np.concatenate([
@@ -185,6 +190,12 @@ while not rospy.is_shutdown():
 
 Use `hand.q_sphere()` instead of `hand.q_open()` for the stored sphere-grasp
 reference. Custom sources should update the same action layout on each cycle.
+
+Without the launch overrides, the controller expects **21 values** with vectors
+`[0,90]` and reference `open`: wrist6, encompassing10, lateral5. A custom
+publisher must configure both its vector basis and its encompassing/lateral
+references to match. The dummy and sequence player explicitly use the
+three-vector sphere-reference configuration above.
 
 Wrist velocities default to UHAS's **`uhas_sphere`** axes, which move with the
 hand. The controller publishes the pose returned by `hand.sphere_frame()` as

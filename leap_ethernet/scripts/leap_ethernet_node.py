@@ -290,7 +290,21 @@ class LeapEthernetNode:
                             float(read_states[i].current) for i in range(MOTOR_COUNT)
                         ]
 
-                    rospy.loginfo_throttle(1.0, f"Velos: {self.latest_velocities}, Efforts: {self.latest_efforts}")
+                    position_rows = "\n".join(
+                        "  j%02d-%02d [%s]" % (
+                            start, start + 7,
+                            " ".join("%+.3f" % q for q in self.latest_positions[start:start + 8]),
+                        )
+                        for start in (0, 8)
+                    )
+                    rospy.loginfo_throttle(
+                        1.0,
+                        "Hand positions (rad):\n%s\n"
+                        "  velocity range: [%+.3f, %+.3f] rad/s | current: [%+.3f, %+.3f] mA"
+                        % (position_rows,
+                           min(self.latest_velocities), max(self.latest_velocities),
+                           min(self.latest_efforts), max(self.latest_efforts)),
+                    )
 
                     # Publish current joint state with position, velocity, and effort (current in mA)
                     state_msg = JointState()

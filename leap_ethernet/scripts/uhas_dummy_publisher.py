@@ -5,8 +5,9 @@ Open and grasp targets come from UHAS's LEAP right-hand reference poses. Edit
 _routine_steps() to skip movements or change individual durations and peak wrist
 speeds; ~durations/<step_name> overrides timing at runtime (zero skips a step).
 
-Publish 26-value Float64MultiArray actions for uhas_fetch_leap_controller.py:
+Publish 26-value Float64MultiArray actions for fetch_leap_controller.py:
 linear XYZ (m/s), angular XYZ (rad/s), 15 encompassing values, five laterals.
+Launch the controller with vector_phis_deg:="[0,45,90]" reference:=sphere.
 Wrist directions use the controller's configured command frame. Run in the
 Python 3 environment containing UHAS and ROS; position the arm/torso manually.
 """
@@ -73,6 +74,8 @@ class UHASDummyPublisher:
 
         self.publisher = rospy.Publisher(self.topic, Float64MultiArray, queue_size=1)
         hand = UHAS("leap", "right")
+        # This routine indexes three curls per finger and uses the sphere anchor.
+        hand.set_vectors(np.deg2rad([0.0, 45.0, 90.0]))
         hand.set_joint_order(JOINT_NAMES)
         actions = []
         for pose in (hand.q_open(), hand.q_sphere()):

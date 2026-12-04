@@ -156,3 +156,4 @@ cython_debug/
 leap_ethernet/plots/
 leap_ethernet/logs/
 leap_ethernet/*.csv
+leap_ethernet/recordings/*.npz

@@ -1,0 +1,44 @@
+<!-- Direct named joint targets; shares the UHAS controller worker and safety settings. -->
+<launch>
+  <arg name="ip" default="10.42.42.50" />
+  <arg name="port" default="8888" />
+  <arg name="frequency" default="30.0" />
+  <arg name="timeout" default="0.05" />
+  <arg name="current_limit" default="600" />
+  <arg name="kP" default="600" />
+  <arg name="kI" default="0" />
+  <arg name="kD" default="000" />
+  <arg name="auto_configure" default="true" />
+  <arg name="input_topic" default="/leap_hand/target_joints" />
+  <arg name="leap_cmd_topic" default="/leap_hand/cmd" />
+  <arg name="leap_state_topic" default="/leap_hand/state" />
+  <arg name="publish_joint_states" default="true" />
+  <arg name="input_timeout" default="0.25" />
+  <arg name="startup_speed" default="0.3" />
+  <arg name="twist_topic" default="/arm_controller/cartesian_twist/command" />
+  <arg name="twist_frame" default="palm_lower" />
+  <arg name="max_linear_speed" default="0.4" />
+  <arg name="max_angular_speed" default="1.5" />
+  <include file="$(find leap_ethernet)/launch/uhas_fetch_leap.launch">
+    <arg name="input_mode" value="joints" />
+    <arg name="ip" value="$(arg ip)" />
+    <arg name="port" value="$(arg port)" />
+    <arg name="frequency" value="$(arg frequency)" />
+    <arg name="timeout" value="$(arg timeout)" />
+    <arg name="current_limit" value="$(arg current_limit)" />
+    <arg name="kP" value="$(arg kP)" />
+    <arg name="kI" value="$(arg kI)" />
+    <arg name="kD" value="$(arg kD)" />
+    <arg name="auto_configure" value="$(arg auto_configure)" />
+    <arg name="input_topic" value="$(arg input_topic)" />
+    <arg name="leap_cmd_topic" value="$(arg leap_cmd_topic)" />
+    <arg name="leap_state_topic" value="$(arg leap_state_topic)" />
+    <arg name="publish_joint_states" value="$(arg publish_joint_states)" />
+    <arg name="input_timeout" value="$(arg input_timeout)" />
+    <arg name="startup_speed" value="$(arg startup_speed)" />
+    <arg name="twist_topic" value="$(arg twist_topic)" />
+    <arg name="twist_frame" value="$(arg twist_frame)" />
+    <arg name="max_linear_speed" value="$(arg max_linear_speed)" />
+    <arg name="max_angular_speed" value="$(arg max_angular_speed)" />
+  </include>
+</launch>

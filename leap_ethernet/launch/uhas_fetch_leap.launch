@@ -9,18 +9,26 @@
   <arg name="frequency" default="30.0" />
   <arg name="timeout" default="0.05" />
   <arg name="current_limit" default="600" />
-  <arg name="kP" default="400" />
+  <arg name="kP" default="600" />
   <arg name="kI" default="0" />
-  <arg name="kD" default="0" />
+  <arg name="kD" default="000" />
   <arg name="auto_configure" default="true" />
 
+  <arg name="input_mode" default="uhas" />
+
   <!-- UHAS ROS input and safety settings -->
+  <!-- Two vectors: 15 hand values plus six wrist velocities; use [0,45,90] for legacy publishers. -->
+  <arg name="reference" default="open" />
+  <arg name="vector_phis_deg" default="[0.0, 90.0]" />
   <arg name="input_topic" default="/uhas/hand_joints" />
+  <arg name="startup_topic" default="/uhas/hand_startup_joints" />
   <arg name="leap_cmd_topic" default="/leap_hand/cmd" />
   <arg name="leap_state_topic" default="/leap_hand/state" />
   <!-- Disable if another node already forwards this feedback to /joint_states. -->
   <arg name="publish_joint_states" default="true" />
   <arg name="input_timeout" default="0.25" />
+  <!-- Slow approach from measured fingers before enabling normal live tracking. -->
+  <arg name="startup_speed" default="0.3" />
   <arg name="twist_topic" default="/arm_controller/cartesian_twist/command" />
   <!-- Publish UHAS's sphere pose relative to the LEAP palm in ROS TF.
        Velocity axes follow the sphere by default and move with the hand. -->
@@ -51,15 +59,20 @@
     respawn="true" output="screen" />
 
   <node
-    name="uhas_fetch_leap_controller"
+    name="fetch_leap_controller"
     pkg="leap_ethernet"
-    type="uhas_fetch_leap_controller.py"
+    type="fetch_leap_controller.py"
     output="screen"
     required="true">
+    <param name="input_mode" value="$(arg input_mode)" />
+    <param name="reference" value="$(arg reference)" />
+    <rosparam param="vector_phis_deg" subst_value="true">$(arg vector_phis_deg)</rosparam>
     <param name="input_topic" value="$(arg input_topic)" />
+    <param name="startup_topic" value="$(arg startup_topic)" />
     <param name="leap_cmd_topic" value="$(arg leap_cmd_topic)" />
     <param name="leap_state_topic" value="$(arg leap_state_topic)" />
     <param name="input_timeout" value="$(arg input_timeout)" />
+    <param name="startup_speed" value="$(arg startup_speed)" />
     <param name="twist_topic" value="$(arg twist_topic)" />
     <param name="sphere_frame" value="$(arg sphere_frame)" />
     <param name="twist_frame" value="$(arg twist_frame)" />
