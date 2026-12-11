@@ -1,0 +1,87 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+  - Class: rviz/Views
+    Name: Views
+Toolbars:
+  toolButtonStyle: 2
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Fixed Frame: base_link
+    Background Color: 35; 35; 35
+    Frame Rate: 30
+  Displays:
+    - Class: rviz/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.1
+      Plane Cell Count: 20
+    - Class: rviz/RobotModel
+      Name: Robot
+      Enabled: true
+      Robot Description: /robot_description
+      TF Prefix: ""
+      Visual Enabled: true
+      Collision Enabled: false
+      Update Interval: 0
+      Value: true
+      Alpha: 1
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        Link Tree Style: Links in Alphabetic Order
+    - Class: rviz/Axes
+      Name: UHAS Sphere Axes
+      Enabled: true
+      Reference Frame: uhas_sphere
+      Length: 0.15
+      Radius: 0.008
+      Value: true
+    - Class: rviz/TF
+      Name: Frames
+      Enabled: true
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Marker Scale: 0.2
+      Update Interval: 0
+      Frame Timeout: 5
+      Frames:
+        All Enabled: false
+        base_link:
+          Value: true
+        wrist_roll_link:
+          Value: true
+        gripper_link:
+          Value: true
+        palm_lower:
+          Value: true
+        uhas_sphere:
+          Value: true
+  Enabled: true
+  Tools:
+    - Class: rviz/MoveCamera
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Name: Current View
+      Target Frame: <Fixed Frame>
+      Distance: 2.0
+      Pitch: 0.35
+      Yaw: 0.8
+      Focal Point:
+        X: 0.5
+        Y: 0
+        Z: 1
+    Saved: ~
+Window Geometry:
+  Width: 1200
+  Height: 800

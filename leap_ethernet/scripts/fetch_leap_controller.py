@@ -7,7 +7,8 @@ Control vectors default to [0, 90] degrees; ~vector_phis_deg=[0,45,90] selects
 the legacy 26-value layout for older publishers. Hybrid target actions use
 ~reference=open (default); legacy publishers need ~reference=sphere. UHAS
 converts the finger values into absolute joint targets. Wrist velocities use
-~twist_frame (default uhas_sphere) and are limited by vector norm. The sphere
+~twist_frame (default uhas_sphere). Fresh TF converts them to endpoint
+velocities at wrist_roll_link in torso_lift_link before vector-norm limits. The sphere
 pose comes from UHAS and is published as a static TF relative to the LEAP palm.
 
 With ~input_mode=joints, subscribe instead to named JointState targets on
@@ -15,9 +16,14 @@ With ~input_mode=joints, subscribe instead to named JointState targets on
 reordered by name. This mode needs no UHAS installation and commands zero wrist
 velocity. It shares the live startup ramp and watchdog with UHAS input.
 
+With ~input_mode=relative, accept atomic JSON packets on /leap_hand/relative_target
+from joint_live_receiver.py --send --arm. Sphere-relative wrist poses are mapped
+onto an engagement-anchored robot sphere pose; fresh TF feedback drives a bounded
+Cartesian pose servo in ~arm_base_frame (torso_lift_link). UHAS supplies the LEAP sphere geometry.
+
 An independent watchdog stops expired wrist commands and holds recent measured
 finger positions. Run in the Python 3 environment containing UHAS and ROS.
-Arm and torso positioning remain manual. New UHAS input after startup or an
+Initial arm and torso positioning remain manual. New UHAS input after startup or an
 input timeout approaches the tracked pose from fresh measured joints at
 ~startup_speed (default 0.3 rad/s), then resumes normal tracking.
 
@@ -26,7 +32,10 @@ allow the sequence player to ramp from measured joints before UHAS playback.
 They use the same worker/watchdog and always command zero wrist velocity.
 """
 
+import json
 import math
+from pathlib import Path
+import sys
 import threading
 from time import monotonic
 
@@ -36,6 +45,14 @@ from geometry_msgs.msg import TransformStamped, TwistStamped
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray, Header
 from tf2_msgs.msg import TFMessage
+
+
+# Support direct execution from a source checkout as well as catkin installs.
+_SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from relative_wrist_servo import RelativeWristServo, TransformCache, quaternion_from_matrix
 
 
 JOINT_NAMES = ["joint_%d" % index for index in range(16)]
@@ -49,24 +66,6 @@ def finite_vector(values, size):
     return result
 
 
-def quaternion_from_matrix(pose):
-    """Return an XYZW unit quaternion from a pose using only NumPy.
-
-    The symmetric eigenproblem also handles rotations near 180 degrees.
-    Avoid importing tf: its package imports compiled ROS Python bindings.
-    """
-    r = np.asarray(pose, dtype=float)[:3, :3]
-    matrix = np.array([
-        [r[0, 0] - r[1, 1] - r[2, 2], r[0, 1] + r[1, 0], r[0, 2] + r[2, 0], r[2, 1] - r[1, 2]],
-        [r[0, 1] + r[1, 0], r[1, 1] - r[0, 0] - r[2, 2], r[1, 2] + r[2, 1], r[0, 2] - r[2, 0]],
-        [r[0, 2] + r[2, 0], r[1, 2] + r[2, 1], r[2, 2] - r[0, 0] - r[1, 1], r[1, 0] - r[0, 1]],
-        [r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1], np.trace(r)],
-    ])
-    _, eigenvectors = np.linalg.eigh(matrix)
-    quaternion = eigenvectors[:, -1]
-    return quaternion if quaternion[3] >= 0.0 else -quaternion
-
-
 class FetchLeapController:
     """Process the latest hand target while an independent watchdog stops stale motion."""
 
@@ -78,13 +77,19 @@ class FetchLeapController:
         """
         rospy.init_node("fetch_leap_controller")
         self.input_mode = rospy.get_param("~input_mode", "uhas")
-        if self.input_mode not in ("uhas", "joints"):
-            raise ValueError("input_mode must be uhas or joints")
+        if self.input_mode not in ("uhas", "joints", "relative"):
+            raise ValueError("input_mode must be uhas, joints or relative")
         default_topic = "/leap_hand/target_joints" if self.input_mode == "joints" else "/uhas/hand_joints"
         self.input_topic = rospy.get_param("~input_topic", default_topic)
+        if self.input_mode == "relative":
+            self.input_topic = rospy.get_param("~input_topic", "/leap_hand/relative_target")
         self.twist_topic = rospy.get_param("~twist_topic", "/arm_controller/cartesian_twist/command")
         self.leap_cmd_topic = rospy.get_param("~leap_cmd_topic", "/leap_hand/cmd")
         self.leap_state_topic = rospy.get_param("~leap_state_topic", "/leap_hand/state")
+        self.arm_base_frame = rospy.get_param(
+            "~arm_base_frame", "torso_lift_link")
+        self.arm_palm_frame = rospy.get_param(
+            "~arm_palm_frame", "wrist_roll_link")
         self.sphere_frame = rospy.get_param("~sphere_frame", "uhas_sphere")
         self.twist_frame = rospy.get_param("~twist_frame", self.sphere_frame)
         self.input_timeout = self._positive_param("~input_timeout", 0.25)
@@ -94,10 +99,16 @@ class FetchLeapController:
         self.max_angular_speed = self._positive_param("~max_angular_speed", 1.5)
         self.input_size = 6
         self.hand = None
-        if self.input_mode == "uhas":
+        if self.input_mode == "relative":
+            self.wrist_servo = RelativeWristServo()
+            self.twist_frame = self.arm_base_frame
+            self.arm_linear_gain = self._positive_param("~arm_linear_gain", 1.0)
+            self.arm_angular_gain = self._positive_param("~arm_angular_gain", 1.0)
+        if self.input_mode in ("uhas", "relative"):
             from uhas import UHAS
 
             self.hand = UHAS("leap", "right")
+        if self.input_mode == "uhas":
             self.vector_phis_deg = rospy.get_param("~vector_phis_deg", [0.0, 90.0])
             if self.vector_phis_deg not in ([0.0, 90.0], [0.0, 45.0, 90.0]):
                 raise ValueError("vector_phis_deg must be [0,90] or [0,45,90]")
@@ -113,7 +124,17 @@ class FetchLeapController:
                 opened = dict(zip(self.hand.get_joint_order(), self.hand.q_open()))
                 for lateral, setter in ((False, self.hand.set_encompassing_ref), (True, self.hand.set_lateral_ref)):
                     setter([opened[n] for n in self.hand.get_joint_order(lateral=lateral, encompassing=not lateral)])
+        if self.input_mode in ("uhas", "relative"):
             self._publish_sphere_frame()
+        self.command_frame = self.arm_base_frame if self.input_mode in ("uhas", "relative") else self.twist_frame
+        if self.input_mode in ("uhas", "relative"):
+            self.tf_buffer = TransformCache()
+            self.tf_sub = rospy.Subscriber("/tf", TFMessage, self.tf_buffer.update, queue_size=100)
+            self.tf_static_sub = rospy.Subscriber(
+                "/tf_static", TFMessage, lambda msg: self.tf_buffer.update(msg, static=True), queue_size=100)
+        if self.input_mode == "uhas":
+            rospy.loginfo("UHAS wrist input=%s; command root=%s endpoint=%s",
+                          self.twist_frame, self.command_frame, self.arm_palm_frame)
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._work = threading.Event()
@@ -132,7 +153,10 @@ class FetchLeapController:
             rospy.get_param("~leap_state_topic", "/leap_hand/state"),
             JointState, self._state_callback, queue_size=1,
         )
-        if self.input_mode == "joints":
+        if self.input_mode == "relative":
+            from std_msgs.msg import String
+            self.input_sub = rospy.Subscriber(self.input_topic, String, self._relative_callback, queue_size=1)
+        elif self.input_mode == "joints":
             self.input_sub = rospy.Subscriber(
                 self.input_topic, JointState,
                 lambda message: self._startup_callback(message, ramp=True), queue_size=1,
@@ -154,6 +178,17 @@ class FetchLeapController:
     def _publish_sphere_frame(self):
         """Expose UHAS's fixed sphere pose in the robot's TF tree."""
         pose = np.asarray(self.hand.sphere_frame(), dtype=float)
+        xyz = rospy.get_param("~sphere_xyz", [])
+        rpy = rospy.get_param("~sphere_rpy", [])
+        if len(xyz) or len(rpy):
+            if not len(xyz) or not len(rpy):
+                raise ValueError("sphere_xyz and sphere_rpy must both be set")
+            from relative_wrist_servo import rotation as rotation_from_rpy
+            pose = np.eye(4)
+            pose[:3, 3] = finite_vector(xyz, 3)
+            pose[:3, :3] = rotation_from_rpy(finite_vector(rpy, 3))
+        rospy.loginfo("Sphere TF parent=%s child=%s pose=%s", self.hand.base_link,
+                      self.sphere_frame, pose.tolist())
         transform = TransformStamped()
         transform.header.stamp = rospy.Time.now()
         # UHAS base_link names the hand's palm, not Fetch's mobile base_link.
@@ -203,7 +238,7 @@ class FetchLeapController:
         """Publish a wrist stop without changing the arm configuration."""
         twist = TwistStamped()
         twist.header.stamp = rospy.Time.now()
-        twist.header.frame_id = self.twist_frame
+        twist.header.frame_id = getattr(self, "command_frame", self.twist_frame)
         self.twist_pub.publish(twist)
 
     def _hold_hand(self):
@@ -285,6 +320,76 @@ class FetchLeapController:
                 self._pending = (values, received, None, True)
                 self._work.set()
 
+    def _wrist_velocity_in_root(self, values):
+        """Convert sphere-origin velocity to controlled-link velocity in root axes.
+
+        Includes the lever arm for rotation about the sphere center. This is a
+        point-velocity shift, not the adjoint using the mobile-base origin.
+        """
+        values = np.asarray(values[:6], dtype=float)
+        if not np.any(values):
+            return values.tolist()
+        now = rospy.Time.now().to_sec()
+        source = self.tf_buffer.lookup(self.arm_base_frame, self.twist_frame, now, self.input_timeout)
+        controlled = self.tf_buffer.lookup(self.arm_base_frame, self.arm_palm_frame, now, self.input_timeout)
+        linear = source[:3, :3] @ values[:3]
+        angular = self._clamp(source[:3, :3] @ values[3:6], self.max_angular_speed)
+        if self.twist_frame == self.sphere_frame:
+            linear += np.cross(angular, controlled[:3, 3] - source[:3, 3])
+        rospy.loginfo_throttle(1.0, "Wrist conversion: %s origin -> %s origin, expressed in %s" % (
+            self.twist_frame, self.arm_palm_frame, self.arm_base_frame))
+        return finite_vector(list(linear) + list(angular), 6)
+
+    def _relative_callback(self, message):
+        """Queue one atomic finger/wrist sample, validated independently of receiver."""
+        from joint_live_receiver import format_wrist, validated_positions, validated_wrist
+        try:
+            packet = json.loads(message.data)
+            if (packet.get("state") != "engaged" or packet.get("synthetic") is not False
+                    or not isinstance(packet.get("engagement"), str) or not packet["engagement"]):
+                raise ValueError("relative target must be engaged and nonsynthetic")
+            target = validated_positions(packet.get("positions"), packet.get("joint_names"))
+            wrist = validated_wrist(packet.get("wrist"))
+        except (ValueError, TypeError, AttributeError):
+            rospy.logwarn_throttle(2.0, "Invalid relative hand target")
+            return
+        rospy.loginfo_throttle(1.0, "Relative wrist target | " + format_wrist(wrist))
+        with self._lock:
+            if not self._stop.is_set():
+                self._pending = ((packet["engagement"], wrist), monotonic(), target, True)
+                self._work.set()
+
+    def _relative_velocity(self, sample):
+        """Servo sphere-center displacement in controller-root axes using fresh TF."""
+        token, wrist = sample
+        if wrist is None:
+            return [0.0] * 6
+        now = rospy.Time.now().to_sec()
+        measured = self.tf_buffer.lookup(
+            self.arm_base_frame, self.sphere_frame, now, self.input_timeout)
+        endpoint = self.tf_buffer.lookup(
+            self.arm_base_frame, self.arm_palm_frame, now, self.input_timeout)
+        new_anchor = self.wrist_servo.token != token
+        velocity = self.wrist_servo.velocity(token, wrist, measured,
+                                             self.arm_linear_gain, self.arm_angular_gain)
+        if new_anchor:
+            axes = self.wrist_servo.anchor[:3, :3]
+            rospy.loginfo(
+                "Wrist anchor: %s -> %s; sphere +X/+Y/+Z directions in %s: %s / %s / %s",
+                self.arm_base_frame, self.sphere_frame, self.arm_base_frame,
+                axes[:, 0].tolist(), axes[:, 1].tolist(), axes[:, 2].tolist())
+        desired_position = measured[:3, 3] + np.asarray(velocity[:3]) / self.arm_linear_gain
+        rospy.loginfo_throttle(1.0, "Sphere feedback in %s: measured_xyz_m=%s target_xyz_m=%s" % (
+            self.arm_base_frame, np.round(measured[:3, 3], 4).tolist(),
+            np.round(desired_position, 4).tolist()))
+        # The servo computes velocity at the sphere center. Fetch controls the
+        # wrist origin, so shift the linear velocity using the angular command
+        # that will actually be sent after its speed limit.
+        angular = self._clamp(velocity[3:6], self.max_angular_speed)
+        linear = np.asarray(velocity[:3]) + np.cross(
+            angular, endpoint[:3, 3] - measured[:3, 3])
+        return finite_vector(list(linear) + list(angular), 6)
+
     def _startup_callback(self, message, ramp=False):
         """Accept named joint targets with zero wrist motion.
 
@@ -357,13 +462,34 @@ class FetchLeapController:
                     # Sequence playback already supplies its own measured-pose ramp.
                     self._startup_active = False
                     self._startup_command = None
+                if self.input_mode == "relative":
+                    try:
+                        # Capture the anchor even during the finger startup ramp.
+                        values = finite_vector(self._relative_velocity(values), 6)
+                        if self._startup_active:
+                            values = [0.0] * 6
+                    except Exception as error:
+                        values = [0.0] * 6
+                        rospy.logwarn_throttle(2.0, "Arm paused: %s" % error)
+                if self.input_mode == "uhas":
+                    try:
+                        values = self._wrist_velocity_in_root(values)
+                    except Exception as error:
+                        values = [0.0] * 6
+                        rospy.logwarn_throttle(2.0, "Arm paused: %s" % error)
                 now = rospy.Time.now()
                 self.leap_pub.publish(JointState(header=Header(stamp=now), name=JOINT_NAMES, position=target))
                 twist = TwistStamped()
                 twist.header.stamp = now
-                twist.header.frame_id = self.twist_frame
+                twist.header.frame_id = getattr(self, "command_frame", self.twist_frame)
                 twist.twist.linear.x, twist.twist.linear.y, twist.twist.linear.z = self._clamp(values[:3], self.max_linear_speed)
                 twist.twist.angular.x, twist.twist.angular.y, twist.twist.angular.z = self._clamp(values[3:6], self.max_angular_speed)
+                if self.input_mode == "relative":
+                    linear, angular = twist.twist.linear, twist.twist.angular
+                    rospy.loginfo_throttle(1.0, "Arm command in %s: linear_m_s=%s angular_rad_s=%s startup=%s" % (
+                        self.twist_frame,
+                        [round(v, 4) for v in (linear.x, linear.y, linear.z)],
+                        [round(v, 4) for v in (angular.x, angular.y, angular.z)], self._startup_active))
                 self.twist_pub.publish(twist)
                 self._last_command_time = received
                 self._stale = False

@@ -19,3 +19,4 @@ bypass-selection = true
 
 [tool.hatch.build.targets.wheel.force-include]
 "src/client.py" = "client.py"
+"src/relative_wrist_servo.py" = "relative_wrist_servo.py"

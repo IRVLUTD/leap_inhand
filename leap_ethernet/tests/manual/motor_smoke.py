@@ -5,8 +5,8 @@ goal, waits, then prints present positions. Torque is turned off on exit.
 
 Run from leap_ethernet/:
 
-    uv run python scripts/test_smoke.py
-    uv run python scripts/test_smoke.py --motor 15
+    uv run python tests/manual/motor_smoke.py
+    uv run python tests/manual/motor_smoke.py --motor 15
 
 Arguments:
     --motor ID    Test a single motor (0-15) instead of all 16.
@@ -16,6 +16,13 @@ Arguments:
 import argparse
 import time
 from typing import Optional
+
+import sys
+from pathlib import Path
+
+_SRC_DIR = Path(__file__).resolve().parents[2] / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
 from client import ControlTableClient, DataNames, LOG_DIR, MOTOR_COUNT
 

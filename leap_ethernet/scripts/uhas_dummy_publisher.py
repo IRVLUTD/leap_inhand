@@ -5,9 +5,9 @@ Open and grasp targets come from UHAS's LEAP right-hand reference poses. Edit
 _routine_steps() to skip movements or change individual durations and peak wrist
 speeds; ~durations/<step_name> overrides timing at runtime (zero skips a step).
 
-Publish 26-value Float64MultiArray actions for fetch_leap_controller.py:
-linear XYZ (m/s), angular XYZ (rad/s), 15 encompassing values, five laterals.
-Launch the controller with vector_phis_deg:="[0,45,90]" reference:=sphere.
+Publish 21-value Float64MultiArray actions for fetch_leap_controller.py:
+linear XYZ (m/s), angular XYZ (rad/s), 10 encompassing values, five laterals.
+Launch the controller with vector_phis_deg:="[0,90]" reference:=sphere.
 Wrist directions use the controller's configured command frame. Run in the
 Python 3 environment containing UHAS and ROS; position the arm/torso manually.
 """
@@ -33,7 +33,7 @@ def finite_vector(values, size):
 
 
 # A missing target holds the previous hand pose; twist is (axis, peak velocity).
-# action optionally supplies a complete, constant 26-value command instead.
+# action optionally supplies a complete, constant 21-value command instead.
 RoutineStep = namedtuple(
     "RoutineStep", "name label seconds target twist action", defaults=(None, None, None)
 )
@@ -74,8 +74,8 @@ class UHASDummyPublisher:
 
         self.publisher = rospy.Publisher(self.topic, Float64MultiArray, queue_size=1)
         hand = UHAS("leap", "right")
-        # This routine indexes three curls per finger and uses the sphere anchor.
-        hand.set_vectors(np.deg2rad([0.0, 45.0, 90.0]))
+        # This routine indexes two curls per finger and uses the sphere anchor.
+        hand.set_vectors(np.deg2rad([0.0, 90.0]))
         hand.set_joint_order(JOINT_NAMES)
         actions = []
         for pose in (hand.q_open(), hand.q_sphere()):
@@ -100,10 +100,10 @@ class UHASDummyPublisher:
         # Canonical planes: pinky, ring, middle, index, thumb. LEAP's ring
         # owns both pinky/ring planes, so change both to retain its full motion.
         for plane in planes:
-            target[6 + 3 * plane : 9 + 3 * plane] = self.grasp_action[
-                6 + 3 * plane : 9 + 3 * plane
+            target[6 + 2 * plane : 8 + 2 * plane] = self.grasp_action[
+                6 + 2 * plane : 8 + 2 * plane
             ]
-            target[21 + plane] = self.grasp_action[21 + plane]
+            target[16 + plane] = self.grasp_action[16 + plane]
         return target
 
     def _routine_steps(self):
@@ -114,9 +114,9 @@ class UHASDummyPublisher:
         zero skips it. Wrist twist tuples contain (axis, peak velocity), where
         axes 0..2 are linear XYZ (m/s) and 3..5 are angular XYZ (rad/s).
 
-        Alternatively, action=[...] publishes exactly 26 finite floats for the
+        Alternatively, action=[...] publishes exactly 21 finite floats for the
         entire step, without interpolation or a wrist pulse. Order: linear XYZ,
-        angular XYZ, 15 encompassing values, five laterals. Do not combine action
+        angular XYZ, 10 encompassing values, five laterals. Do not combine action
         with target or twist. Wrist velocity stops when the step ends; subsequent
         steps retain its hand pose unless they specify a new target.
         """
@@ -134,16 +134,14 @@ class UHASDummyPublisher:
         # default. Its axes move with the hand; +Z is not necessarily world-up.
         # If twist_frame is overridden at launch, use that frame's axes instead.
         return [
-            # Uncomment and edit all 26 values to send a complete action directly.
+            # Optional constant 21-value action (linear XYZ, angular XYZ,
+            # encompassing10, lateral5). Do not combine action with target/twist.
             # RoutineStep("custom", "Direct action", 2.0, action=[
-            #     0.0, 0.0, 0.0,                 # Linear XYZ (m/s).
-            #     0.0, 0.0, 0.0,                 # Angular XYZ (rad/s).
-            #     0.0, 0.0, 0.0,                 # Pinky encompassing.
-            #     0.0, 0.0, 0.0,                 # Ring encompassing.
-            #     0.0, 0.0, 0.0,                 # Middle encompassing.
-            #     0.0, 0.0, 0.0,                 # Index encompassing.
-            #     0.0, 0.0, 0.0,                 # Thumb encompassing.
-            #     0.0, 0.0, 0.0, 0.0, 0.0,      # Five laterals.
+            #     0.0, 0.0, 0.0,              # Linear XYZ, m/s.
+            #     0.0, 0.0, 0.0,              # Angular XYZ, rad/s.
+            #     0.0, 0.0, 0.0, 0.0, 0.0,   # Ten encompassing values.
+            #     0.0, 0.0, 0.0, 0.0, 0.0,
+            #     0.0, 0.0, 0.0, 0.0, 0.0,   # Five laterals.
             # ]),
             RoutineStep("initial_open", "Hand opening; wrist stationary", 2.0, opened),
             # Index finger.
@@ -207,22 +205,22 @@ class UHASDummyPublisher:
             ),
             # Wrist translation along X.
             RoutineStep(
-                "x_positive", "Wrist moving forward (+X)", 1.0, twist=(0, 0.15)
+                "x_positive", "Wrist translating +X", 1.0, twist=(0, 0.15)
             ),
             RoutineStep("x_positive_pause", "Wrist stopped; holding hand steady", 1.0),
             RoutineStep(
-                "x_negative", "Wrist moving backward (-X)", 1.0, twist=(0, -0.15)
+                "x_negative", "Wrist translating -X", 1.0, twist=(0, -0.15)
             ),
             RoutineStep("x_negative_pause", "Wrist stopped; holding hand steady", 1.0),
             # Wrist translation along Y.
-            RoutineStep("y_positive", "Wrist moving left (+Y)", 1.0, twist=(1, 0.15)),
+            RoutineStep("y_positive", "Wrist translating +Y", 1.0, twist=(1, 0.15)),
             RoutineStep("y_positive_pause", "Wrist stopped; holding hand steady", 1.0),
-            RoutineStep("y_negative", "Wrist moving right (-Y)", 1.0, twist=(1, -0.15)),
+            RoutineStep("y_negative", "Wrist translating -Y", 1.0, twist=(1, -0.15)),
             RoutineStep("y_negative_pause", "Wrist stopped; holding hand steady", 1.0),
             # Wrist translation along Z.
-            RoutineStep("z_positive", "Wrist moving up (+Z)", 1.0, twist=(2, 0.15)),
+            RoutineStep("z_positive", "Wrist translating +Z", 1.0, twist=(2, 0.15)),
             RoutineStep("z_positive_pause", "Wrist stopped; holding hand steady", 1.0),
-            RoutineStep("z_negative", "Wrist moving down (-Z)", 1.0, twist=(2, -0.15)),
+            RoutineStep("z_negative", "Wrist translating -Z", 1.0, twist=(2, -0.15)),
             RoutineStep("z_negative_pause", "Wrist stopped; holding hand steady", 1.0),
         ]
 
@@ -249,7 +247,7 @@ class UHASDummyPublisher:
                         "%s: action cannot be combined with target or twist" % step.name
                     )
                 try:
-                    action = np.asarray(finite_vector(step.action, 26))
+                    action = np.asarray(finite_vector(step.action, 21))
                 except (ValueError, TypeError, OverflowError) as error:
                     raise rospy.ROSException(
                         "%s: invalid action: %s" % (step.name, error)

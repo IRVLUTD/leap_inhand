@@ -15,6 +15,14 @@
   <arg name="auto_configure" default="true" />
 
   <arg name="input_mode" default="uhas" />
+  <arg name="rviz" default="false" />
+  <!-- Optional calibrated sphere pose in UHAS hand.base_link (palm_lower). -->
+  <arg name="sphere_xyz" default="[]" />
+  <arg name="sphere_rpy" default="[]" />
+  <arg name="arm_base_frame" default="torso_lift_link" />
+  <arg name="arm_palm_frame" default="wrist_roll_link" />
+  <arg name="arm_linear_gain" default="1.0" />
+  <arg name="arm_angular_gain" default="1.0" />
 
   <!-- UHAS ROS input and safety settings -->
   <!-- Two vectors: 15 hand values plus six wrist velocities; use [0,45,90] for legacy publishers. -->
@@ -65,6 +73,10 @@
     output="screen"
     required="true">
     <param name="input_mode" value="$(arg input_mode)" />
+    <param name="arm_base_frame" value="$(arg arm_base_frame)" />
+    <param name="arm_palm_frame" value="$(arg arm_palm_frame)" />
+    <param name="arm_linear_gain" value="$(arg arm_linear_gain)" />
+    <param name="arm_angular_gain" value="$(arg arm_angular_gain)" />
     <param name="reference" value="$(arg reference)" />
     <rosparam param="vector_phis_deg" subst_value="true">$(arg vector_phis_deg)</rosparam>
     <param name="input_topic" value="$(arg input_topic)" />
@@ -75,8 +87,12 @@
     <param name="startup_speed" value="$(arg startup_speed)" />
     <param name="twist_topic" value="$(arg twist_topic)" />
     <param name="sphere_frame" value="$(arg sphere_frame)" />
+    <rosparam param="sphere_xyz" subst_value="true">$(arg sphere_xyz)</rosparam>
+    <rosparam param="sphere_rpy" subst_value="true">$(arg sphere_rpy)</rosparam>
     <param name="twist_frame" value="$(arg twist_frame)" />
     <param name="max_linear_speed" value="$(arg max_linear_speed)" />
     <param name="max_angular_speed" value="$(arg max_angular_speed)" />
   </node>
+  <node if="$(arg rviz)" name="wrist_frames_rviz" pkg="rviz" type="rviz"
+        args="-d $(find leap_ethernet)/rviz/wrist_frames.rviz" />
 </launch>

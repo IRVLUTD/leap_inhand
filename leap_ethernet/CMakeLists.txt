@@ -22,7 +22,6 @@ catkin_package(
 # Keep /usr/bin/env python3 so nodes use the active Python 3 environment.
 install(PROGRAMS
   scripts/leap_ethernet_node.py
-  scripts/leap_ethernet_commander.py
   scripts/leap_ethernet_reboot.py
   scripts/leap_trajectory_action_server.py
   scripts/leap_gripper_action_server.py
@@ -33,6 +32,6 @@ install(PROGRAMS
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
-install(DIRECTORY launch
+install(DIRECTORY launch rviz docs
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )

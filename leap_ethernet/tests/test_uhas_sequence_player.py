@@ -196,6 +196,7 @@ class ControllerStartupTests(unittest.TestCase):
             controller._pending = None
             controller._last_command_time = None
             controller.input_timeout = .25
+            controller.input_mode = "uhas"
             controller.input_size = 26
             controller.n_vectors = 3
             controller._stale = False

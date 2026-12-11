@@ -32,24 +32,38 @@ def packet():
 class TransportTests(unittest.TestCase):
     """Check parsing, publication preconditions and engagement boundaries."""
 
-    def test_valid_response_preserves_positions_and_checks_tracking_age(self):
-        """Accept a protocol-v1 target while rejecting its expired counterpart.
-
-        Returns:
-            None. Fresh targets retain exact values; old targets cannot pass validation.
-        """
-        response = dict(packet(), state="engaged", engagement="fresh", age_s=.1,
-                        positions=[i / 100. for i in range(16)])
-        for max_age, accepted in ((.4, True), (.05, False)):
+    def test_optional_wrist_pose(self):
+        """Receive wrist coordinates without allowing bad poses to block fingers."""
+        wrist = {"frame": "sphere_relative", "xyz": [.1, -.2, .6], "rpy": [.3, -.4, .5]}
+        invalid = [None, {}, [], dict(wrist, frame="camera"), dict(wrist, frame="hand_relative"),
+                   dict(wrist, xyz=[0., 0.]), dict(wrist, xyz=[True, 0., 0.]),
+                   dict(wrist, rpy=[0., float("nan"), 0.]),
+                   dict(wrist, xyz=[0., float("inf"), 0.])]
+        for pose in [wrist] + invalid:
+            response = dict(packet(), state="engaged", engagement="following",
+                            positions=[0.] * 16, wrist=pose)
             with patch.object(receiver.uuid, "uuid4", return_value=types.SimpleNamespace(hex="request")), \
                     patch.object(receiver.time, "monotonic", side_effect=[1., 1.01]), \
                     patch.object(receiver, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())):
-                if accepted:
-                    result = receiver.poll_state("http://unused", max_age, .15)
-                    self.assertEqual(result["positions"], response["positions"])
-                else:
-                    with self.assertRaisesRegex(ValueError, "too old"):
-                        receiver.poll_state("http://unused", max_age, .15)
+                result = receiver.poll_state("http://unused", .05, .15)
+            self.assertEqual(result["wrist"], wrist if pose == wrist else None)
+            self.assertEqual(result["positions"], [0.] * 16)
+        self.assertIn("xyz_m=(+0.100, -0.200, +0.600)", receiver.format_wrist(wrist))
+        self.assertEqual(receiver.format_wrist(None), "wrist=unavailable")
+
+    def test_old_response_preserves_positions(self):
+        """Accept an old target when the relay is still engaged.
+
+        Returns:
+            None. Target age does not prevent a valid command.
+        """
+        response = dict(packet(), state="engaged", engagement="following", age_s=100.,
+                        positions=[i / 100. for i in range(16)])
+        with patch.object(receiver.uuid, "uuid4", return_value=types.SimpleNamespace(hex="request")), \
+                patch.object(receiver.time, "monotonic", side_effect=[1., 1.01]), \
+                patch.object(receiver, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())):
+            result = receiver.poll_state("http://unused", .05, .15)
+        self.assertEqual(result["positions"], response["positions"])
 
     def test_receiver_runs_alone_without_package(self):
         """Run a copied receiver with the isolated Python standard library.
@@ -109,7 +123,7 @@ module['main'](['--help'])
         """
         holding = {"state": "holding"}
         engaged = {"state": "engaged", "engagement": "fresh-e", "synthetic": False,
-                   "age_s": 0., "positions": [i / 100. for i in range(16)]}
+                   "age_s": 100., "positions": [i / 100. for i in range(16)]}
         ticks, published = iter([False, False, True]), []
         publisher = Mock()
         publisher.get_num_connections.return_value = 1
@@ -127,11 +141,29 @@ module['main'](['--help'])
         self.assertEqual(published[0].name, receiver.JOINT_NAMES)
         self.assertEqual(published[0].position, engaged["positions"])
 
+    def test_arm_receiver_publishes_atomic_relative_packet(self):
+        engaged = dict(packet(), state="engaged", engagement="a", positions=[0.] * 16,
+                       wrist=dict(frame="sphere_relative", xyz=[.1, 0, 0], rpy=[0]*3))
+        ticks = iter([False, True])
+        publisher = Mock()
+        publisher.get_num_connections.return_value = 1
+        message = lambda **kw: types.SimpleNamespace(**kw)
+        ros = types.SimpleNamespace(init_node=Mock(), is_shutdown=lambda: next(ticks),
+                                    Publisher=Mock(return_value=publisher))
+        with patch.dict("sys.modules", {"rospy": ros,
+                        "sensor_msgs.msg": types.SimpleNamespace(JointState=message),
+                        "std_msgs.msg": types.SimpleNamespace(String=message)}), \
+                patch.object(receiver, "poll_state", return_value=engaged), \
+                patch.object(receiver.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            receiver.main(["--send", "--arm"])
+        ros.Publisher.assert_called_once_with("/leap_hand/relative_target", message, queue_size=1)
+        self.assertEqual(json.loads(publisher.publish.call_args.args[0].data), engaged)
+
     def test_send_blocks_synthetic_and_missing_controller(self):
         """Stop publication when the source or ROS connection is unsuitable.
 
         Returns:
-            None. Both failures block the current engagement.
+            None. Both failures pause publication.
         """
         for synthetic, connections in ((True, 1), (False, 0)):
             holding = {"state": "holding"}
@@ -151,13 +183,12 @@ module['main'](['--help'])
             publisher.publish.assert_not_called()
 
     def test_round_trip_time_and_invalid_positions_prevent_acceptance(self):
-        """Include request time in freshness and reject invalid engaged payloads.
+        """Reject requests that exceed the timeout and invalid engaged payloads.
 
         Returns:
             None. Delays and nonfinite commands cannot pass packet validation.
         """
-        for age, elapsed, positions in ((.3, .11, [0.] * 16),
-                                        (0., .01, [float("nan")] * 16),
+        for age, elapsed, positions in ((0., .01, [float("nan")] * 16),
                                         (0., .16, [0.] * 16)):
             response = dict(packet(), state="engaged", engagement="fresh",
                             age_s=age, positions=positions)
@@ -168,7 +199,7 @@ module['main'](['--help'])
                     receiver.poll_state("http://unused", .4, .15)
 
     def test_receiver_age_option_reaches_poll_validation(self):
-        """Apply matching default and custom receiver freshness allowances.
+        """Keep legacy receiver age options compatible with existing commands.
 
         Returns:
             None. The CLI passes the requested limit into packet validation.
@@ -179,25 +210,19 @@ module['main'](['--help'])
                 receiver.main(args)
             self.assertEqual(poll.call_args.args[1], expected)
 
-    def test_receiver_restart_blocks_existing_engagement(self):
-        """A restarted receiver must wait for a new e, including dry-run to send.
+    def test_receiver_recovers_without_a_new_engagement(self):
+        """Follow immediately on startup and after temporary holds.
 
         Returns:
-            None.
+            None. Holding packets pause publication until engaged packets return.
         """
         gate = receiver.EngagementGate()
-        packet = {"state": "engaged", "engagement": "before-startup"}
-        self.assertFalse(gate.accept(packet))
-        self.assertFalse(gate.accept(packet))
-        packet["engagement"] = "fresh-e"
-        self.assertTrue(gate.accept(packet))
+        response = {"state": "engaged", "engagement": "same-token"}
+        self.assertTrue(gate.accept(response))
         gate.hold("tunnel interrupted")
-        self.assertFalse(gate.accept(packet))
-        packet["engagement"] = "another-e"
-        self.assertTrue(gate.accept(packet))
+        self.assertTrue(gate.accept(response))
         self.assertFalse(gate.accept({"state": "holding"}))
-        self.assertFalse(gate.accept(packet))
-
+        self.assertTrue(gate.accept(response))
 
 
 if __name__ == "__main__":

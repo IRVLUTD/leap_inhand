@@ -9,6 +9,9 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
 
 def message(**kwargs):
     """Construct a stand-in ROS message.
@@ -52,10 +55,12 @@ def controller_for(vectors=None, reference="open", mode="uhas"):
     hand.get_joint_order.return_value = ["joint_%d" % i for i in range(16)]
     modules = {
         "rospy": ros,
-        "uhas": message(UHAS=Mock(return_value=hand)) if mode == "uhas" else None,
+        "uhas": message(UHAS=Mock(return_value=hand)) if mode in ("uhas", "relative") else None,
         "geometry_msgs.msg": message(TransformStamped=message, TwistStamped=twist_message),
         "sensor_msgs.msg": message(JointState=message),
-        "std_msgs.msg": message(Float64MultiArray=message, Header=message),
+        "std_msgs.msg": message(Float64MultiArray=message, Header=message, String=message),
+        "tf2_ros": None,
+        "tf2_py": None,
         "tf2_msgs.msg": message(TFMessage=message),
     }
     path = Path(__file__).resolve().parents[1] / "scripts" / "fetch_leap_controller.py"
@@ -266,7 +271,7 @@ class ControllerTests(unittest.TestCase):
         Returns:
             None. Both input modes stop wrist motion and restart from fresh joints.
         """
-        for mode in ("uhas", "joints"):
+        for mode in ("uhas", "joints", "relative"):
             controller, _, _ = controller_for(mode=mode)
             controller._last_command_time = 1.0
             controller._stale = False

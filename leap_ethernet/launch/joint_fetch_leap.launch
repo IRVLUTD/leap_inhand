@@ -9,7 +9,17 @@
   <arg name="kI" default="0" />
   <arg name="kD" default="000" />
   <arg name="auto_configure" default="true" />
-  <arg name="input_topic" default="/leap_hand/target_joints" />
+  <!-- relative mode accepts atomic fingers + wrist from the arm-enabled receiver. -->
+  <arg name="rviz" default="false" />
+  <arg name="sphere_frame" default="uhas_sphere" />
+  <arg name="sphere_xyz" default="[]" />
+  <arg name="sphere_rpy" default="[]" />
+  <arg name="input_mode" default="relative" />
+  <arg name="input_topic" default="$(eval '/leap_hand/relative_target' if arg('input_mode') == 'relative' else '/leap_hand/target_joints')" />
+  <arg name="arm_base_frame" default="torso_lift_link" />
+  <arg name="arm_palm_frame" default="wrist_roll_link" />
+  <arg name="arm_linear_gain" default="1.0" />
+  <arg name="arm_angular_gain" default="1.0" />
   <arg name="leap_cmd_topic" default="/leap_hand/cmd" />
   <arg name="leap_state_topic" default="/leap_hand/state" />
   <arg name="publish_joint_states" default="true" />
@@ -20,7 +30,15 @@
   <arg name="max_linear_speed" default="0.4" />
   <arg name="max_angular_speed" default="1.5" />
   <include file="$(find leap_ethernet)/launch/uhas_fetch_leap.launch">
-    <arg name="input_mode" value="joints" />
+    <arg name="input_mode" value="$(arg input_mode)" />
+    <arg name="rviz" value="$(arg rviz)" />
+    <arg name="sphere_frame" value="$(arg sphere_frame)" />
+    <arg name="sphere_xyz" value="$(arg sphere_xyz)" />
+    <arg name="sphere_rpy" value="$(arg sphere_rpy)" />
+    <arg name="arm_base_frame" value="$(arg arm_base_frame)" />
+    <arg name="arm_palm_frame" value="$(arg arm_palm_frame)" />
+    <arg name="arm_linear_gain" value="$(arg arm_linear_gain)" />
+    <arg name="arm_angular_gain" value="$(arg arm_angular_gain)" />
     <arg name="ip" value="$(arg ip)" />
     <arg name="port" value="$(arg port)" />
     <arg name="frequency" value="$(arg frequency)" />
