@@ -1,19 +1,24 @@
 # Fetch + LEAP hand control
 
-This repository connects Fetch to a LEAP hand through an OpenRB-150 Ethernet
-bridge. Choose one of the four workflows below.
+This repository provides the ROS packages for a LEAP hand mounted on Fetch.
+It brings together the hand's robot models, hardware communication, and
+controllers for finger motion and coordinated arm-and-hand control.
 
-| I want to… | Guide |
-| --- | --- |
-| Control the fingers and arm by tracking my hand | [Human hand teleoperation](leap_ethernet/docs/human_teleop.md) |
-| Use Fetch's gamepad controls | [Gamepad teleoperation](leap_ethernet/docs/gamepad_teleop.md) |
-| Run an editable test routine | [Dummy publisher](leap_ethernet/docs/dummy_publisher.md) |
-| Play a saved finger-motion recording | [Sequence playback](leap_ethernet/docs/sequence_playback.md) |
-| Inspect the sphere frame and arm axes | [Frames and RViz](leap_ethernet/docs/frames_and_rviz.md) |
+## System Overview
 
-Start with [setup and workflow selection](leap_ethernet/docs/README.md).
-Run only one hand-driver/controller launch at a time: each workflow starts the
-hardware it needs.
+The current hardware setup connects Fetch to the LEAP hand through an
+OpenRB-150 Ethernet bridge. Software on Fetch sends finger commands over UDP
+to the bridge, which communicates with the hand's motors and returns feedback.
+Arm motion uses Fetch's existing robot controllers.
+
+The control tools support human hand tracking through TeleKit, Fetch gamepad
+input, scripted UHAS routines, and recorded finger-motion playback. Human
+tracking runs on a separate system and sends targets to a receiver on Fetch.
+The Fetch controllers translate those targets into finger and arm commands.
+
+The LEAP URDF models and meshes describe the hand for ROS and RViz. Together
+with Fetch's robot model and TF frames, they provide the spatial reference
+for visualization and coordinated motion.
 
 ## Packages
 
@@ -23,18 +28,12 @@ hardware it needs.
 | `leap_description` | LEAP URDF models and meshes |
 | `leap_hand` | Older USB/serial controller; see [legacy setup](leap_ethernet/docs/legacy_usb.md) |
 
-Inside `leap_ethernet`:
+## Documentation
 
-| Directory | Contents |
-| --- | --- |
-| `docs/` | Setup, workflow guides, and frame reference |
-| `launch/` | ROS launch files |
-| `scripts/` | Runtime commands and ROS nodes |
-| `src/` | UDP client, wrist servo and TF helpers |
-| `rviz/` | RViz view configuration |
-| `recordings/` | Exported playback files |
-| `leap_hand_bridge/` | OpenRB-150 firmware source |
-| `tests/` | [Offline tests and manual checks](leap_ethernet/tests/README.md) |
+The [Ethernet setup and control guides](leap_ethernet/docs/README.md) cover
+environment setup, workflow selection, launch commands, frame conventions,
+and troubleshooting for the current Fetch integration. Details of the
+`leap_ethernet` package live in that documentation folder.
 
 ## Credits
 

@@ -1,4 +1,4 @@
-# Fetch + LEAP guides
+# LEAP Ethernet setup and control guides
 
 [Repository overview](../../readme.md)
 
@@ -22,6 +22,12 @@ Human tracking, the dummy publisher, and sequence playback need UHAS and NumPy
 on Fetch. The gamepad hand-action bridge does not use UHAS. The TeleKit receiver
 can validate packets in dry-run without ROS or UHAS.
 
+## Use your own command source
+
+See [Commanding the hand and arm](command_interfaces.md) to start listeners
+without a teleoperation or playback process. It covers four interfaces with
+launch commands, message layouts, feedback, and timeout behavior.
+
 ## Choose a workflow
 
 | Workflow | Start this hand/controller launch | Then start |
@@ -39,6 +45,21 @@ tracking, the dummy routine, or playback; none automatically moves to a ready po
 RViz is off by default so launches work over SSH. Open it separately from a
 graphical terminal, or add `rviz:=true` to the human-tracking or UHAS launch.
 See [Frames and RViz](frames_and_rviz.md).
+
+## Package layout
+
+Paths below are relative to `leap_ethernet/`.
+
+| Directory | Contents |
+| --- | --- |
+| `docs/` | Setup, workflow guides, and frame reference |
+| `launch/` | ROS launch files |
+| `scripts/` | Runtime commands and ROS nodes |
+| `src/` | UDP client, wrist servo and TF helpers |
+| `rviz/` | RViz view configuration |
+| `recordings/` | Exported playback files |
+| `leap_hand_bridge/` | OpenRB-150 firmware source |
+| `tests/` | [Offline tests and manual checks](../tests/README.md) |
 
 ## More information
 
