@@ -11,21 +11,3 @@ material Leap/black_metal
     }
   }
 }
-
-material Leap/White_tip
-{
-  technique
-  {
-    pass
-    {
-      ambient 0.8 0.8 0.8 1
-      diffuse 0.8 0.8 0.8 1
-      specular 0 0 0 1
-      emissive 0 0 0 1
-      texture_unit
-      {
-        texture white.png
-      }
-    }
-  }
-}
