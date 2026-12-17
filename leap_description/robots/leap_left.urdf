@@ -5,8 +5,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/palm_lower_left.stl"/>
 </geometry>
-<material name="palm_lower_left_material">
-<color rgba="0.60392156862745094426 0.14901960784313725283 0.14901960784313725283 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -28,8 +28,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/mcp_joint.stl"/>
 </geometry>
-<material name="mcp_joint_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -51,8 +51,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/pip.stl"/>
 </geometry>
-<material name="pip_material">
-<color rgba="0.74901960784313725839 0.74901960784313725839 0.74901960784313725839 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -74,8 +74,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/dip.stl"/>
 </geometry>
-<material name="dip_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -98,7 +98,7 @@
 <mesh filename="package://leap_description/meshes/fingertip.stl"/>
 </geometry>
 <material name="black_metal">
-<color rgba="0.023153 0.023153 0.023153 1"/>
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -156,8 +156,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/mcp_joint.stl"/>
 </geometry>
-<material name="mcp_joint_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -179,8 +179,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/pip.stl"/>
 </geometry>
-<material name="pip_material">
-<color rgba="0.74901960784313725839 0.74901960784313725839 0.74901960784313725839 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -202,8 +202,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/dip.stl"/>
 </geometry>
-<material name="dip_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -226,7 +226,7 @@
 <mesh filename="package://leap_description/meshes/fingertip.stl"/>
 </geometry>
 <material name="black_metal">
-<color rgba="0.023153 0.023153 0.023153 1"/>
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -285,8 +285,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/mcp_joint.stl"/>
 </geometry>
-<material name="mcp_joint_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -308,8 +308,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/pip.stl"/>
 </geometry>
-<material name="pip_material">
-<color rgba="0.74901960784313725839 0.74901960784313725839 0.74901960784313725839 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -331,8 +331,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/dip.stl"/>
 </geometry>
-<material name="dip_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -355,7 +355,7 @@
 <mesh filename="package://leap_description/meshes/fingertip.stl"/>
 </geometry>
 <material name="black_metal">
-<color rgba="0.023153 0.023153 0.023153 1"/>
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -413,8 +413,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/thumb_left_temp_base.stl"/>
 </geometry>
-<material name="thumb_left_temp_base_material">
-<color rgba="0.74901960784313725839 0.74901960784313725839 0.74901960784313725839 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -436,8 +436,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/thumb_pip.stl"/>
 </geometry>
-<material name="thumb_pip_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -459,8 +459,8 @@
 <geometry>
 <mesh filename="package://leap_description/meshes/thumb_dip.stl"/>
 </geometry>
-<material name="thumb_dip_material">
-<color rgba="0.86666666666666669627 0.86666666666666669627 0.050980392156862744391 1.0"/>
+<material name="black_metal">
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
@@ -483,7 +483,7 @@
 <mesh filename="package://leap_description/meshes/thumb_fingertip.stl"/>
 </geometry>
 <material name="black_metal">
-<color rgba="0.023153 0.023153 0.023153 1"/>
+<color rgba="0.120 0.120 0.120 1"/>
 </material>
 </visual>
 <collision>
